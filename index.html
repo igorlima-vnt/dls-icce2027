@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A 21 kB LLM-Distilled Keyword Selector for Second-Screen Smartphones</title>
+<meta name="description" content="Companion page of the IEEE ICCE 2027 poster: paper, full results and figures of the DLS, a 21 kB keyword selector distilled from an LLM.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="venue">IEEE ICCE 2027 &middot; Las Vegas, NV, USA &middot; Poster</p>
+    <h1>A 21&nbsp;kB LLM-Distilled Keyword Selector for Second-Screen Smartphones</h1>
+    <p class="authors">
+      Igor de Souza Lima<sup>1</sup>, Suayder Milhomem Costa<sup>4</sup>, Sergillam Barroso Oliveira<sup>2</sup>,
+      Petrina de Assis da Silva Kimura<sup>2</sup>, Eddie B de Lima Filho<sup>2</sup>, R&ocirc;mulo Fabr&iacute;cio, Jr.<sup>2</sup>,
+      Tamires Santos<sup>1</sup>, Arthur Alves<sup>1</sup>, Daniel Lins da Silva<sup>1</sup>, Lucas C. Cordeiro<sup>3,5</sup>
+    </p>
+    <p class="affil">
+      <sup>1</sup>Venturus &middot; <sup>2</sup>TPV Technology &middot; <sup>3</sup>Federal University of Amazonas, Manaus, Brazil &middot;
+      <sup>4</sup>Independent Researcher, Brazil &middot; <sup>5</sup>University of Manchester, Manchester, UK
+    </p>
+    <nav class="links">
+      <!-- TODO: link the author version of the paper once the IEEE posting policy is confirmed -->
+      <a class="btn disabled" aria-disabled="true" title="Available soon">Paper (soon)</a>
+      <a class="btn" href="assets/poster.pdf">Poster (PDF)</a>
+      <a class="btn" href="#cite">Cite</a>
+      <a class="btn" href="#contact">Contact</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<section id="abstract">
+  <h2>Abstract</h2>
+  <p>A second-screen application must know what is being said on television, information that keywords extracted from
+  transcribed speech can provide. Large language models (LLMs) extract them well, but in the cloud they incur a cost per
+  segment, need a network connection and expose viewing data, and on a phone they demand memory and seconds of latency;
+  classical extractors run on the phone but rely on fixed rules and external resources. This paper proposes a distilled
+  linear selector (<em>DLS</em>). An LLM labels Brazilian Portuguese speech offline, and a logistic regression learns to
+  combine 14 features that the phone computes, with a suffix table instead of a part-of-speech tagger and a 4-bit hashed
+  corpus table. On human transcripts of the CORAA corpus, the <em>DLS</em> raises the precision of its five keywords
+  against the LLM (P@5) from 0.4239, for the TF-IDF rule of a deployed application, to 0.4813, above each of eight
+  classical extractors in paired comparisons. The gain persists when inflected or derived forms of reference words also
+  count as matches. On a mid-range smartphone, the <em>DLS</em> takes a median of 1266&nbsp;&micro;s per window, excluding
+  speech recognition, and occupies 21&nbsp;kB, against 354&nbsp;kB for that rule. Without refitting, it also raises P@5
+  over that rule by 0.0473 against one annotator on European Portuguese TV news. With Whisper <em>tiny</em> transcripts of
+  CORAA, however, the interval of its gain includes zero.</p>
+</section>
+
+<section id="method">
+  <h2>Method</h2>
+  <figure class="wide">
+    <img src="assets/pipeline.png" alt="Pipeline of the DLS. Offline, an LLM labels CORAA windows and a logistic regression learns 14 weights. On the phone, the DLS extracts candidate terms, measures 14 features, scores them and returns the top 5 keywords.">
+    <figcaption>The DLS pipeline. Training runs once, off the device: Qwen3-235B writes three search queries for each
+    CORAA window, the window words used in the queries become positive labels, and a logistic regression learns 14
+    weights. On the phone, with no network or LLM, the DLS scores each candidate word and returns the top 5. The example
+    window was chosen for illustration, with a gain of 0.6 in P@5 against 0.0574 on average.</figcaption>
+  </figure>
+
+  <div class="two">
+    <div>
+      <h3>Teacher labels</h3>
+      <p>Qwen3-235B-A22B-Instruct-2507 identifies the main entities, keywords and topic of each transcript window of about
+      200 words and expresses the topic in three short search queries in Brazilian Portuguese, at temperature 0. The
+      window words that occur, in exactly the same form, in the queries are labeled positive and the others negative.
+      Because the match is literal, the labels contain false negatives.</p>
+      <h3>Hashed corpus table</h3>
+      <p>The rarity features need only an approximate corpus frequency for each word. The DLS replaces the 350.6&nbsp;kB
+      frequency table of the deployed application with an array of 32,768 cells of 4 bits, located by a 64-bit FNV-1a
+      hash, that stores the frequency band of each word. It occupies 16.4&nbsp;kB, loads in 7&nbsp;ms instead of
+      223&nbsp;ms, and its P@5 differs from the full table by &minus;0.0027 (95% interval &minus;0.0058 to 0.0003) on
+      CORAA and &minus;0.0036 (&minus;0.0141 to 0.0130) on the TV news.</p>
+    </div>
+    <div>
+      <h3>Weights of the 14 features</h3>
+      <div class="chart" id="chart-weights" role="img" aria-label="Standardized weight of each of the 14 features of the DLS, grouped as frequency and rarity, position and extent, morphology, local context and session."></div>
+      <p class="note">Weights of the standardized features. Rarity in the corpus has the largest positive weight, verbal
+      and adverbial endings the largest negative ones, a penalty that the TF-IDF rule cannot express.</p>
+    </div>
+  </div>
+</section>
+
+<section id="results">
+  <h2>Results</h2>
+  <p>On CORAA, the reference is the LLM teacher, on 3098 test windows from 470 recordings. On TV News (110-PT-BN-KP), it
+  is the keyphrases of one human annotator on 110 European Portuguese news stories, and the DLS is applied without
+  refitting. Exact matching counts only identical words; stem matching also accepts the same RSLP stem, and semantic
+  matching a multilingual sentence-embedding similarity of at least 0.95.</p>
+
+  <h3>P@5 of the 10 methods</h3>
+  <div class="toggle" role="radiogroup" aria-label="Matching">
+    <button role="radio" aria-checked="true" data-m="0">Exact</button>
+    <button role="radio" aria-checked="false" data-m="1">Stem</button>
+    <button role="radio" aria-checked="false" data-m="2">Semantic</button>
+  </div>
+  <div class="two">
+    <div><h4>CORAA dataset</h4><div class="chart" id="chart-coraa" role="img" aria-label="P@5 of the 10 methods on CORAA"></div></div>
+    <div><h4>TV News dataset</h4><div class="chart" id="chart-news" role="img" aria-label="P@5 of the 10 methods on TV News"></div></div>
+  </div>
+
+  <h3>Gain of the DLS over the deployed rule</h3>
+  <div class="chart" id="chart-gain" role="img" aria-label="Paired P@5 gain of the DLS over the deployed rule with 95% intervals, by corpus and matching"></div>
+  <p class="note">Paired gains with 95% intervals. On TV News, the gains of the DLS over YAKE, 0.0309 (&minus;0.0073 to
+  0.0691), and over PositionRank, 0.0382 (&minus;0.0055 to 0.0800), have intervals that include zero, whereas those
+  over the other six classical extractors exclude it. With DeepSeek-V3.2 or Claude Haiku 4.5 as the reference on 257
+  test windows, the DLS, still trained on Qwen3 labels, ranks first and the deployed rule second; the three LLMs agree
+  only in part (Fleiss' kappa 0.603).</p>
+
+  <details>
+    <summary>Full table of P@5</summary>
+    <div class="tablewrap"><table id="table-methods"></table></div>
+  </details>
+
+  <h3>Ablation</h3>
+  <div class="chart" id="chart-ablation" role="img" aria-label="P@5 gain over the deployed rule of selectors refitted with fewer feature groups and with heuristic labels, with 95% intervals"></div>
+  <p class="note">Selectors refitted on fewer feature groups, on the CORAA test partition. With heuristic labels, the five
+  words that the deployed rule ranks highest in each training window, the same 14 features reach 0.4211, within the
+  margin of the deployed rule, so the gain comes from the LLM labels.</p>
+
+  <h3>Speech recognition</h3>
+  <div class="two">
+    <div><h4>P@5 against the word error rate</h4><div class="chart" id="chart-asr" role="img" aria-label="P@5 of the extractive oracle, the DLS and the deployed rule against the word error rate of the transcripts"></div></div>
+    <div><h4>Gain of the DLS by transcript</h4><div class="chart" id="chart-asr-gain" role="img" aria-label="P@5 gain of the DLS over the deployed rule by transcript source, with 95% intervals"></div></div>
+  </div>
+  <p class="note">169 CORAA windows outside the training partition, transcribed on a computer by Whisper with 8-bit
+  weights and greedy decoding. The reference still comes from the human transcript.</p>
+
+  <h3>On the phone</h3>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th></th><th>Deployed rule</th><th>DLS</th></tr></thead>
+    <tbody>
+      <tr><td>Size on the device</td><td>354&nbsp;kB</td><td>21&nbsp;kB</td></tr>
+      <tr><td>Corpus table load at a cold start</td><td>223&nbsp;ms</td><td>7&nbsp;ms</td></tr>
+      <tr><td>Median per window</td><td>524&nbsp;&micro;s</td><td>1266&nbsp;&micro;s</td></tr>
+      <tr><td>95th percentile per window</td><td>&ndash;</td><td>1804&nbsp;&micro;s</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="note">Xiaomi 2502FRA65G (MediaTek Helio G99, 8&nbsp;GB of RAM, Android&nbsp;16), Flutter 3.32.2 release build,
+  speech recognition excluded, 500 timed runs per condition. Both methods share the Dart implementation of this work; the
+  code that the application ships takes 2165&nbsp;&micro;s because it implements the rule differently.</p>
+</section>
+
+<section id="limitations">
+  <h2>Limitations</h2>
+  <ul>
+    <li>The main reference is the teacher itself, whose choices the DLS was trained to reproduce and the unsupervised
+    extractors were not. The human reference rests on 110 stories annotated by a single person.</li>
+    <li>Two choices were informed by the test partition, and the study has no validation partition.</li>
+    <li>The DLS was trained and tested mostly on talks, interviews and conversations. Its latency was measured on one
+    phone and excludes speech recognition, and its energy and memory use were not measured.</li>
+    <li>All labels come from a single LLM and prompt in Portuguese; other teachers, prompts or languages may yield a
+    different selector. No extractor trained on human annotation was compared.</li>
+    <li>Every method stays about halfway to the highest P@5 possible: 50.1% for the DLS and 44.2% for the deployed rule,
+    because a selector of window words cannot return paraphrases or terms absent from the transcript.</li>
+  </ul>
+</section>
+
+<section id="cite">
+  <h2>Cite</h2>
+  <!-- TODO: complete pages and DOI after publication -->
+<pre class="bibtex">@inproceedings{lima2027dls,
+  title     = {A 21 kB LLM-Distilled Keyword Selector for Second-Screen Smartphones},
+  author    = {Lima, Igor de Souza and Costa, Suayder Milhomem and Oliveira, Sergillam Barroso and
+               Kimura, Petrina de Assis da Silva and de Lima Filho, Eddie B and Fabr{\'\i}cio, Jr., R{\^o}mulo and
+               Santos, Tamires and Alves, Arthur and da Silva, Daniel Lins and Cordeiro, Lucas C.},
+  booktitle = {Proc. IEEE International Conference on Consumer Electronics (ICCE)},
+  year      = {2027}
+}</pre>
+</section>
+
+<section id="references">
+  <h2>References</h2>
+  <ol class="refs">
+    <li>A. Candido Junior et al., &ldquo;CORAA ASR: a large corpus of spontaneous and prepared speech manually validated for speech recognition in Brazilian Portuguese,&rdquo; <em>Lang. Resour. Eval.</em>, 2023.</li>
+    <li>A. Yang et al., &ldquo;Qwen3 Technical Report,&rdquo; <em>arXiv:2505.09388</em>, 2025.</li>
+    <li>L. Marujo et al., &ldquo;Keyphrase Cloud Generation of Broadcast News,&rdquo; <em>Proc. Interspeech</em>, 2011.</li>
+    <li>V. M. Orengo and C. Huyck, &ldquo;A Stemming Algorithm for the Portuguese Language,&rdquo; <em>Proc. SPIRE</em>, 2001.</li>
+    <li>N. Reimers and I. Gurevych, &ldquo;Making Monolingual Sentence Embeddings Multilingual using Knowledge Distillation,&rdquo; <em>Proc. EMNLP</em>, 2020.</li>
+    <li>A. Radford et al., &ldquo;Robust Speech Recognition via Large-Scale Weak Supervision,&rdquo; <em>Proc. ICML</em>, 2023.</li>
+  </ol>
+</section>
+
+<section id="contact">
+  <h2>Contact</h2>
+  <p>Igor de Souza Lima, Venturus &middot; <a href="mailto:igor.lima@venturus.org.br">igor.lima@venturus.org.br</a></p>
+</section>
+
+</main>
+
+<footer class="foot"><div class="wrap">IEEE ICCE 2027 &middot; Venturus &middot; TPV Technology</div></footer>
+
+<div class="watermark" aria-hidden="true"></div>
+<div id="tip" class="tip" role="tooltip" hidden></div>
+<script src="charts.js"></script>
+</body>
+</html>
